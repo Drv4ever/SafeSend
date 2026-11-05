@@ -13,7 +13,7 @@ describe('Transfer 60s Shield Integration Tests', () => {
   beforeAll(async () => {
     process.env.NODE_ENV = 'test';
 
-    // 1. Flush Redis to purge any hanging BullMQ jobs from prior runs
+    // 1. Flush Redis to purg e any hanging BullMQ jobs from prior runs
     try {
       await redisConnection.flushall();
     } catch (err) {
@@ -295,5 +295,67 @@ describe('Transfer 60s Shield Integration Tests', () => {
     expect(sixthRes.status).toBe(201);
     expect(sixthRes.body.transaction.status).toBe('REQUIRES_APPROVAL');
     expect(sixthRes.body.transaction.reason).toBe('Flagged: high velocity (5+ transfers in 10m)');
+  });
+  test('Nominee offline inbox: fetches pending approvals via GET /transfers/pending-approvals', async () => {
+    const loginBRes = await request(app)
+      .post('/auth/login')
+      .send({ email: userBEmail, password: 'password123' });
+    const userBToken = loginBRes.body.token;
+
+    const inboxRes = await request(app)
+      .get('/transfers/pending-approvals')
+      .set('Authorization', `Bearer ${userBToken}`);
+
+    expect(inboxRes.status).toBe(200);
+    expect(Array.isArray(inboxRes.body.pendingApprovals)).toBe(true);
+    expect(inboxRes.body.pendingApprovals.length).toBeGreaterThan(0);
+  });
+
+  test('Post-settlement recall protocol: request recall and receiver accepts refund', async () => {
+    const idempotencyKey = crypto.randomUUID();
+    const sendRes = await request(app)
+      .post('/transfer')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({
+        receiverEmail: userBEmail,
+        amount: 500.00,
+        idempotencyKey,
+        holdDurationSec: 60,
+      });
+
+    expect(sendRes.status).toBe(201);
+    const txId = sendRes.body.transaction.id;
+
+    // Wait for auto-capture (test delay is 500ms)
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+
+    const txCompleted = await prisma.transaction.findUnique({ where: { id: txId } });
+    expect(txCompleted?.status).toBe('COMPLETED');
+
+    // 2. Sender requests recall
+    const recallRes = await request(app)
+      .post(`/transfer/${txId}/recall`)
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({ reason: 'Sent to wrong contact by mistake' });
+
+    expect(recallRes.status).toBe(200);
+    expect(recallRes.body.transaction.status).toBe('RECALL_REQUESTED');
+    expect(recallRes.body.transaction.recallReason).toBe('Sent to wrong contact by mistake');
+
+    // 3. Receiver accepts recall
+    const loginBRes = await request(app)
+      .post('/auth/login')
+      .send({ email: userBEmail, password: 'password123' });
+    const userBToken = loginBRes.body.token;
+
+    const acceptRes = await request(app)
+      .post(`/transfer/${txId}/recall/accept`)
+      .set('Authorization', `Bearer ${userBToken}`);
+
+    expect(acceptRes.status).toBe(200);
+    expect(acceptRes.body.transaction.status).toBe('RECALL_ACCEPTED');
+
+    const ledgerEntries = await prisma.ledgerEntry.findMany({ where: { transactionId: txId } });
+    expect(ledgerEntries.length).toBe(4);
   });
 });

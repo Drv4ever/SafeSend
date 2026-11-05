@@ -6,10 +6,6 @@ const JWT_SECRET = process.env.JWT_SECRET || 'safesend-premium-wallet-super-secr
 
 class SocketService {
   private io: Server | null = null;
-  // Map of userId -> Set of socketIds
-  private userSockets = new Map<string, Set<string>>();
-  // Map of socketId -> userId
-  private socketUsers = new Map<string, string>();
   // Map of txId -> NodeJS.Timeout (active countdown intervals)
   private activeCountdowns = new Map<string, NodeJS.Timeout>();
 
@@ -33,57 +29,41 @@ class SocketService {
 
     io.on('connection', (socket: Socket) => {
       const userId = socket.data.userId;
-      console.log(`[Socket] User connected: ${userId} (Socket: ${socket.id})`);
-
-      // Register socket connection
-      if (!this.userSockets.has(userId)) {
-        this.userSockets.set(userId, new Set());
-      }
-      this.userSockets.get(userId)!.add(socket.id);
-      this.socketUsers.set(socket.id, userId);
+      // Join a personal room for this user. Built-in, horizontally scalable across multiple nodes.
+      socket.join(`user:${userId}`);
+      console.log(`[Socket] User ${userId} joined room user:${userId} (Socket: ${socket.id})`);
 
       socket.on('disconnect', () => {
-        console.log(`[Socket] User disconnected: ${userId} (Socket: ${socket.id})`);
-        const sockets = this.userSockets.get(userId);
-        if (sockets) {
-          sockets.delete(socket.id);
-          if (sockets.size === 0) {
-            this.userSockets.delete(userId);
-          }
-        }
-        this.socketUsers.delete(socket.id);
+        console.log(`[Socket] Socket ${socket.id} disconnected (User: ${userId})`);
       });
     });
   }
 
   emitToUser(userId: string, event: string, data: any) {
     if (!this.io) return;
-    const socketIds = this.userSockets.get(userId);
-    if (socketIds) {
-      for (const socketId of socketIds) {
-        this.io.to(socketId).emit(event, data);
-      }
-    }
+    this.io.to(`user:${userId}`).emit(event, data);
   }
 
   emitToUsers(userIds: string[], event: string, data: any) {
+    if (!this.io) return;
     for (const userId of userIds) {
-      this.emitToUser(userId, event, data);
+      this.io.to(`user:${userId}`).emit(event, data);
     }
   }
 
-  startCountdown(txId: string, senderId: string, durationSeconds = 60) {
-    // Clear any existing countdown for this transaction just in case
+  startCountdown(txId: string, senderId: string, receiverId: string, durationSeconds = 60) {
     this.clearCountdown(txId);
 
     let secondsLeft = durationSeconds;
     
-    // Emit initial tick
-    this.emitToUser(senderId, 'transfer:countdown', { txId, secondsLeft });
+    // Emit initial tick to sender and receiver
+    this.emitToUser(senderId, 'transfer:countdown', { txId, secondsLeft, role: 'sender' });
+    this.emitToUser(receiverId, 'transfer:incoming-countdown', { txId, secondsLeft, role: 'receiver' });
 
     const interval = setInterval(() => {
       secondsLeft--;
-      this.emitToUser(senderId, 'transfer:countdown', { txId, secondsLeft });
+      this.emitToUser(senderId, 'transfer:countdown', { txId, secondsLeft, role: 'sender' });
+      this.emitToUser(receiverId, 'transfer:incoming-countdown', { txId, secondsLeft, role: 'receiver' });
 
       if (secondsLeft <= 0) {
         this.clearCountdown(txId);

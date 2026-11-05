@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { prisma } from '../config/db.js';
+import { setNomineeSchema } from '../validators/transfer.validator.js';
 
 export async function getMe(req: Request, res: Response) {
   try {
@@ -24,16 +25,7 @@ export async function getMe(req: Request, res: Response) {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    // Verify cache vs ledger for demonstration purposes (optional audit)
-    const ledgerSum = await prisma.ledgerEntry.aggregate({
-      where: { userId: user.id },
-      _sum: {
-        amount: true,
-      },
-    });
-    
-    // Note: To calculate actual balance from ledger, we need to distinguish DEBIT and CREDIT:
-    // sum(CREDIT) - sum(DEBIT)
+    // Verify cache vs ledger for audit verification
     const credits = await prisma.ledgerEntry.aggregate({
       where: { userId: user.id, type: 'CREDIT' },
       _sum: { amount: true },
@@ -50,7 +42,7 @@ export async function getMe(req: Request, res: Response) {
         name: user.name,
         email: user.email,
         balance: Number(user.balanceCache),
-        auditBalance: actualBalance, // Audit verification
+        auditBalance: actualBalance,
         safetyLimit: Number(user.safetyLimit),
         nominee: user.nominee,
       },
@@ -67,15 +59,12 @@ export async function setNominee(req: Request, res: Response) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
 
-    const { nomineeEmail, safetyLimit } = req.body;
-
-    if (!nomineeEmail) {
-      return res.status(400).json({ error: 'Nominee email is required' });
+    const validation = setNomineeSchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({ error: validation.error.errors[0].message });
     }
 
-    if (safetyLimit === undefined || isNaN(Number(safetyLimit)) || Number(safetyLimit) <= 0) {
-      return res.status(400).json({ error: 'Valid safety limit is required' });
-    }
+    const { nomineeEmail, safetyLimit } = validation.data;
 
     if (nomineeEmail === req.user.email) {
       return res.status(400).json({ error: 'You cannot set yourself as your nominee' });

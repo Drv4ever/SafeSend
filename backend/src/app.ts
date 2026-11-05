@@ -3,7 +3,18 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { signup, login } from './controllers/auth.controller.js';
 import { getMe, setNominee } from './controllers/users.controller.js';
-import { createTransfer, cancelTransfer, approveTransfer, rejectTransfer, getTransactions, getTransactionDetail } from './controllers/transfer.controller.js';
+import { 
+  createTransfer, 
+  cancelTransfer, 
+  approveTransfer, 
+  rejectTransfer, 
+  requestRecall,
+  acceptRecall,
+  rejectRecall,
+  getPendingApprovals,
+  getTransactions, 
+  getTransactionDetail 
+} from './controllers/transfer.controller.js';
 import { requireAuth } from './middleware/auth.middleware.js';
 
 dotenv.config();
@@ -26,6 +37,16 @@ app.post('/transfer', requireAuth, createTransfer);
 app.post('/transfer/:id/cancel', requireAuth, cancelTransfer);
 app.post('/transfer/:id/approve', requireAuth, approveTransfer);
 app.post('/transfer/:id/reject', requireAuth, rejectTransfer);
+
+// Post-Settlement Recall routes ("Realized Tomorrow" protocol)
+app.post('/transfer/:id/recall', requireAuth, requestRecall);
+app.post('/transfer/:id/recall/accept', requireAuth, acceptRecall);
+app.post('/transfer/:id/recall/reject', requireAuth, rejectRecall);
+
+// Nominee offline inbox route
+app.get('/transfers/pending-approvals', requireAuth, getPendingApprovals);
+
+// Transaction history routes
 app.get('/transactions', requireAuth, getTransactions);
 app.get('/transactions/:id', requireAuth, getTransactionDetail);
 

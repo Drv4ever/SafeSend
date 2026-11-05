@@ -3,6 +3,7 @@ import { prisma } from '../config/db.js';
 import { simulatedWalletProvider } from '../services/payment-provider.js';
 import { queueSettleJob, removeQueuedJob } from '../services/queue.service.js';
 import { socketService } from '../services/socket.service.js';
+import { createTransferSchema, recallRequestSchema } from '../validators/transfer.validator.js';
 
 export async function createTransfer(req: Request, res: Response) {
   try {
@@ -10,21 +11,14 @@ export async function createTransfer(req: Request, res: Response) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
 
-    const { receiverEmail, amount, idempotencyKey } = req.body;
+    const validation = createTransferSchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({ error: validation.error.errors[0].message });
+    }
+
+    const { receiverEmail, amount, idempotencyKey, holdDurationSec } = validation.data;
     const senderId = req.user.id;
     const safetyLimit = req.user.safetyLimit;
-
-    if (!receiverEmail) {
-      return res.status(400).json({ error: 'Receiver email is required' });
-    }
-
-    if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
-      return res.status(400).json({ error: 'Valid amount is required' });
-    }
-
-    if (!idempotencyKey) {
-      return res.status(400).json({ error: 'Idempotency key is required' });
-    }
 
     if (receiverEmail === req.user.email) {
       return res.status(400).json({ error: 'You cannot send money to yourself' });
@@ -49,6 +43,7 @@ export async function createTransfer(req: Request, res: Response) {
           sender: existingTx.sender,
           receiver: existingTx.receiver,
           createdAt: existingTx.createdAt,
+          holdDurationSec: existingTx.holdDurationSec,
         },
       });
     }
@@ -108,7 +103,7 @@ export async function createTransfer(req: Request, res: Response) {
     }
 
     const initialStatus = requiresApproval ? 'REQUIRES_APPROVAL' : 'PENDING';
-    const delayMs = process.env.NODE_ENV === 'test' ? 500 : 60000;
+    const delayMs = process.env.NODE_ENV === 'test' ? 500 : holdDurationSec * 1000;
     const settlesAt = !requiresApproval
       ? new Date(Date.now() + delayMs)
       : new Date(Date.now() + 24 * 60 * 60 * 1000);
@@ -121,6 +116,7 @@ export async function createTransfer(req: Request, res: Response) {
           receiverId: receiver.id,
           amount: transferAmount,
           status: initialStatus,
+          holdDurationSec,
           settlesAt,
           reason: flagReason,
         },
@@ -133,7 +129,7 @@ export async function createTransfer(req: Request, res: Response) {
       await simulatedWalletProvider.hold(senderId, transferAmount, transaction.id);
 
       if (!requiresApproval) {
-        // Queue the 60-second delayed settlement job in BullMQ
+        // Queue delayed settlement job in BullMQ
         const bullJobId = await queueSettleJob(transaction.id, delayMs);
         
         // Save the job ID in transaction
@@ -146,16 +142,25 @@ export async function createTransfer(req: Request, res: Response) {
           },
         });
 
-        // Start the real-time Socket.io countdown ticks for the sender
-        socketService.startCountdown(transaction.id, senderId, Math.ceil(delayMs / 1000));
+        // Start countdown ticks for both sender and receiver
+        socketService.startCountdown(
+          transaction.id, 
+          senderId, 
+          receiver.id, 
+          Math.ceil(delayMs / 1000)
+        );
+
+        // Notify receiver of incoming held payment
+        socketService.emitToUser(receiver.id, 'transfer:incoming', {
+          transaction: updatedTx,
+        });
 
         return res.status(201).json({
-          message: 'Transfer initiated (60-second undo window active)',
+          message: `Transfer initiated (${holdDurationSec}s undo window active)`,
           transaction: updatedTx,
         });
       } else {
-        // Exceeds safety limit: REQUIRES_APPROVAL (Phase 3 Nominee flow)
-        // For Phase 2, we can queue a 24-hour expiration job and return status REQUIRES_APPROVAL
+        // Exceeds safety limit / flagged: REQUIRES_APPROVAL (24-hour expiration)
         const bullJobId = await queueSettleJob(transaction.id, 24 * 60 * 60 * 1000);
         const updatedTx = await prisma.transaction.update({
           where: { id: transaction.id },
@@ -254,6 +259,265 @@ export async function cancelTransfer(req: Request, res: Response) {
   }
 }
 
+export async function approveTransfer(req: Request, res: Response) {
+  try {
+    if (!req.user) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const { id } = req.params;
+    const nomineeId = req.user.id;
+
+    const transaction = await prisma.transaction.findUnique({
+      where: { id },
+      include: {
+        sender: {
+          select: { id: true, nomineeId: true }
+        }
+      }
+    });
+
+    if (!transaction) {
+      return res.status(404).json({ error: 'Transaction not found' });
+    }
+
+    if (transaction.sender.nomineeId !== nomineeId) {
+      return res.status(403).json({ error: 'You are not the designated nominee for this transfer' });
+    }
+
+    if (transaction.status !== 'REQUIRES_APPROVAL') {
+      return res.status(400).json({ error: `Transaction is not in approval state (current status: ${transaction.status})` });
+    }
+
+    // Settle funds to receiver, write ledger, status COMPLETED
+    await simulatedWalletProvider.capture(id);
+
+    // Remove the expiration job from BullMQ
+    if (transaction.bullJobId) {
+      try {
+        await removeQueuedJob(transaction.bullJobId);
+      } catch (jobErr) {
+        console.warn(`[Approve] Failed to remove job ${transaction.bullJobId} from queue:`, jobErr);
+      }
+    }
+
+    const completedTx = await prisma.transaction.findUnique({
+      where: { id },
+      include: {
+        sender: { select: { id: true, name: true, email: true } },
+        receiver: { select: { id: true, name: true, email: true } },
+      }
+    });
+
+    if (completedTx) {
+      socketService.emitToUsers(
+        [completedTx.senderId, completedTx.receiverId],
+        'transfer:resolved',
+        { transaction: completedTx }
+      );
+    }
+
+    return res.status(200).json({
+      message: 'Transfer approved and funds settled',
+      transaction: completedTx
+    });
+  } catch (error: any) {
+    console.error('approveTransfer error:', error);
+    return res.status(400).json({ error: error.message || 'Failed to approve transfer' });
+  }
+}
+
+export async function rejectTransfer(req: Request, res: Response) {
+  try {
+    if (!req.user) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const { id } = req.params;
+    const nomineeId = req.user.id;
+
+    const transaction = await prisma.transaction.findUnique({
+      where: { id },
+      include: {
+        sender: {
+          select: { id: true, nomineeId: true }
+        }
+      }
+    });
+
+    if (!transaction) {
+      return res.status(404).json({ error: 'Transaction not found' });
+    }
+
+    if (transaction.sender.nomineeId !== nomineeId) {
+      return res.status(403).json({ error: 'You are not the designated nominee for this transfer' });
+    }
+
+    if (transaction.status !== 'REQUIRES_APPROVAL') {
+      return res.status(400).json({ error: `Transaction is not in approval state (current status: ${transaction.status})` });
+    }
+
+    // Release hold back to sender
+    await simulatedWalletProvider.release(id, 'REJECTED', 'Rejected by nominee', transaction.senderId);
+
+    // Remove the expiration job from BullMQ
+    if (transaction.bullJobId) {
+      try {
+        await removeQueuedJob(transaction.bullJobId);
+      } catch (jobErr) {
+        console.warn(`[Reject] Failed to remove job ${transaction.bullJobId} from queue:`, jobErr);
+      }
+    }
+
+    const rejectedTx = await prisma.transaction.findUnique({
+      where: { id },
+      include: {
+        sender: { select: { id: true, name: true, email: true } },
+        receiver: { select: { id: true, name: true, email: true } },
+      }
+    });
+
+    if (rejectedTx) {
+      socketService.emitToUsers(
+        [rejectedTx.senderId, rejectedTx.receiverId],
+        'transfer:resolved',
+        { transaction: rejectedTx }
+      );
+    }
+
+    return res.status(200).json({
+      message: 'Transfer rejected and funds refunded',
+      transaction: rejectedTx
+    });
+  } catch (error: any) {
+    console.error('rejectTransfer error:', error);
+    return res.status(400).json({ error: error.message || 'Failed to reject transfer' });
+  }
+}
+
+/**
+ * Sender requests recall for an already completed transaction ("Realized Tomorrow" protocol).
+ */
+export async function requestRecall(req: Request, res: Response) {
+  try {
+    if (!req.user) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const { id } = req.params;
+    const validation = recallRequestSchema.safeParse(req.body);
+    if (!validation.success) {
+      return res.status(400).json({ error: validation.error.errors[0].message });
+    }
+
+    const updatedTx = await simulatedWalletProvider.requestRecall(id, req.user.id, validation.data.reason);
+
+    // Notify receiver in real-time
+    socketService.emitToUser(updatedTx.receiverId, 'transfer:recall-requested', {
+      transaction: updatedTx,
+    });
+
+    return res.status(200).json({
+      message: 'Recall request submitted. Waiting for recipient acknowledgment.',
+      transaction: updatedTx,
+    });
+  } catch (error: any) {
+    console.error('requestRecall error:', error);
+    return res.status(400).json({ error: error.message || 'Failed to request recall' });
+  }
+}
+
+/**
+ * Receiver accepts recall request and authorizes immediate voluntary refund.
+ */
+export async function acceptRecall(req: Request, res: Response) {
+  try {
+    if (!req.user) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const { id } = req.params;
+    const reversedTx = await simulatedWalletProvider.reverse(id, req.user.id);
+
+    // Notify both parties
+    socketService.emitToUsers(
+      [reversedTx.senderId, reversedTx.receiverId],
+      'transfer:recall-resolved',
+      { transaction: reversedTx }
+    );
+
+    return res.status(200).json({
+      message: 'Recall accepted. Funds successfully refunded to sender.',
+      transaction: reversedTx,
+    });
+  } catch (error: any) {
+    console.error('acceptRecall error:', error);
+    return res.status(400).json({ error: error.message || 'Failed to accept recall' });
+  }
+}
+
+/**
+ * Receiver declines recall request.
+ */
+export async function rejectRecall(req: Request, res: Response) {
+  try {
+    if (!req.user) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const { id } = req.params;
+    const { reason } = req.body;
+    const rejectedTx = await simulatedWalletProvider.rejectRecall(id, req.user.id, reason);
+
+    // Notify both parties
+    socketService.emitToUsers(
+      [rejectedTx.senderId, rejectedTx.receiverId],
+      'transfer:recall-resolved',
+      { transaction: rejectedTx }
+    );
+
+    return res.status(200).json({
+      message: 'Recall request declined.',
+      transaction: rejectedTx,
+    });
+  } catch (error: any) {
+    console.error('rejectRecall error:', error);
+    return res.status(400).json({ error: error.message || 'Failed to decline recall' });
+  }
+}
+
+/**
+ * Nominee fetches all pending approval requests (Solves the offline nominee problem).
+ */
+export async function getPendingApprovals(req: Request, res: Response) {
+  try {
+    if (!req.user) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const nomineeId = req.user.id;
+
+    const pending = await prisma.transaction.findMany({
+      where: {
+        status: 'REQUIRES_APPROVAL',
+        sender: {
+          nomineeId: nomineeId,
+        },
+      },
+      include: {
+        sender: { select: { id: true, name: true, email: true } },
+        receiver: { select: { id: true, name: true, email: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return res.status(200).json({ pendingApprovals: pending });
+  } catch (error) {
+    console.error('getPendingApprovals error:', error);
+    return res.status(500).json({ error: 'Failed to retrieve pending approvals' });
+  }
+}
+
 export async function getTransactions(req: Request, res: Response) {
   try {
     if (!req.user) {
@@ -315,142 +579,3 @@ export async function getTransactionDetail(req: Request, res: Response) {
     return res.status(500).json({ error: 'Failed to retrieve transaction details' });
   }
 }
-
-export async function approveTransfer(req: Request, res: Response) {
-  try {
-    if (!req.user) {
-      return res.status(401).json({ error: 'Unauthorized' });
-    }
-
-    const { id } = req.params;
-    const nomineeId = req.user.id;
-
-    // 1. Fetch transaction and verify nominee permission
-    const transaction = await prisma.transaction.findUnique({
-      where: { id },
-      include: {
-        sender: {
-          select: { id: true, nomineeId: true }
-        }
-      }
-    });
-
-    if (!transaction) {
-      return res.status(404).json({ error: 'Transaction not found' });
-    }
-
-    if (transaction.sender.nomineeId !== nomineeId) {
-      return res.status(403).json({ error: 'You are not the designated nominee for this transfer' });
-    }
-
-    if (transaction.status !== 'REQUIRES_APPROVAL') {
-      return res.status(400).json({ error: `Transaction is not in approval state (current status: ${transaction.status})` });
-    }
-
-    // 2. Perform capture (settle funds to receiver, write ledger, status COMPLETED)
-    await simulatedWalletProvider.capture(id);
-
-    // 3. Remove the expiration job from BullMQ
-    if (transaction.bullJobId) {
-      try {
-        await removeQueuedJob(transaction.bullJobId);
-      } catch (jobErr) {
-        console.warn(`[Approve] Failed to remove job ${transaction.bullJobId} from queue:`, jobErr);
-      }
-    }
-
-    const completedTx = await prisma.transaction.findUnique({
-      where: { id },
-      include: {
-        sender: { select: { id: true, name: true, email: true } },
-        receiver: { select: { id: true, name: true, email: true } },
-      }
-    });
-
-    if (completedTx) {
-      socketService.emitToUsers(
-        [completedTx.senderId, completedTx.receiverId],
-        'transfer:resolved',
-        { transaction: completedTx }
-      );
-    }
-
-    return res.status(200).json({
-      message: 'Transfer approved and funds settled',
-      transaction: completedTx
-    });
-  } catch (error: any) {
-    console.error('approveTransfer error:', error);
-    return res.status(400).json({ error: error.message || 'Failed to approve transfer' });
-  }
-}
-
-export async function rejectTransfer(req: Request, res: Response) {
-  try {
-    if (!req.user) {
-      return res.status(401).json({ error: 'Unauthorized' });
-    }
-
-    const { id } = req.params;
-    const nomineeId = req.user.id;
-
-    // 1. Fetch transaction and verify nominee permission
-    const transaction = await prisma.transaction.findUnique({
-      where: { id },
-      include: {
-        sender: {
-          select: { id: true, nomineeId: true }
-        }
-      }
-    });
-
-    if (!transaction) {
-      return res.status(404).json({ error: 'Transaction not found' });
-    }
-
-    if (transaction.sender.nomineeId !== nomineeId) {
-      return res.status(403).json({ error: 'You are not the designated nominee for this transfer' });
-    }
-
-    if (transaction.status !== 'REQUIRES_APPROVAL') {
-      return res.status(400).json({ error: `Transaction is not in approval state (current status: ${transaction.status})` });
-    }
-
-    // 2. Perform release (refund sender, status REJECTED)
-    await simulatedWalletProvider.release(id, 'REJECTED', 'Rejected by nominee', transaction.senderId);
-
-    // 3. Remove the expiration job from BullMQ
-    if (transaction.bullJobId) {
-      try {
-        await removeQueuedJob(transaction.bullJobId);
-      } catch (jobErr) {
-        console.warn(`[Reject] Failed to remove job ${transaction.bullJobId} from queue:`, jobErr);
-      }
-    }
-
-    const rejectedTx = await prisma.transaction.findUnique({
-      where: { id },
-      include: {
-        sender: { select: { id: true, name: true, email: true } },
-        receiver: { select: { id: true, name: true, email: true } },
-      }
-    });
-
-    if (rejectedTx) {
-      socketService.emitToUsers(
-        [rejectedTx.senderId, rejectedTx.receiverId],
-        'transfer:resolved',
-        { transaction: rejectedTx }
-      );
-    }
-
-    return res.status(200).json({
-      message: 'Transfer rejected and funds refunded',
-      transaction: rejectedTx
-    });
-  } catch (error: any) {
-    console.error('rejectTransfer error:', error);
-    return res.status(400).json({ error: error.message || 'Failed to reject transfer' });
-  }
-}
-

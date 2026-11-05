@@ -1,6 +1,7 @@
 {
   "name": "safesend-backend",
   "version": "1.0.0",
+  "type": "module",
   "description": "SafeSend Backend - Express + TypeScript + Prisma",
   "main": "dist/server.js",
   "scripts": {
@@ -11,7 +12,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "prisma db seed",
     "test:concurrency": "tsx scripts/load-test.ts",
-    "test:e2e": "jest --config jest.config.ts --runInBand --forceExit"
+    "test": "jest --config jest.config.js --runInBand --forceExit test/unit-controllers-and-validators.test.ts test/services-and-controllers.test.ts",
+    "test:e2e": "jest --config jest.config.js --runInBand --forceExit test/transfer-shield.test.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -25,7 +27,8 @@
     "express": "^4.19.2",
     "ioredis": "^5.3.2",
     "jsonwebtoken": "^9.0.2",
-    "socket.io": "^4.7.5"
+    "socket.io": "^4.7.5",
+    "zod": "^3.23.8"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

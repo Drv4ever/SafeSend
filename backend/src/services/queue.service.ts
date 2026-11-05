@@ -1,5 +1,5 @@
 import { Queue, Worker, Job } from 'bullmq';
-import IORedis from 'ioredis';
+import { Redis } from 'ioredis';
 import { prisma } from '../config/db.js';
 import { simulatedWalletProvider } from './payment-provider.js';
 import { socketService } from './socket.service.js';
@@ -7,7 +7,7 @@ import { socketService } from './socket.service.js';
 const redisHost = process.env.REDIS_HOST || 'localhost';
 const redisPort = Number(process.env.REDIS_PORT) || 6380;
 
-export const redisConnection = new IORedis({
+export const redisConnection = new Redis({
   host: redisHost,
   port: redisPort,
   maxRetriesPerRequest: null, // Required by BullMQ

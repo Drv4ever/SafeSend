@@ -8,12 +8,15 @@ generator client {
 }
 
 enum TxStatus {
-  PENDING             // Within safety limit, inside the 60s window
+  PENDING             // Within safety limit, inside the hold window
   REQUIRES_APPROVAL   // Above safety limit, waiting on nominee
   COMPLETED           // Funds settled successfully
   CANCELLED           // Sender hit undo
   REJECTED            // Nominee declined
   EXPIRED             // Nominee did not respond in 24 hours
+  RECALL_REQUESTED    // Settled, but sender reported a mistake (post-settlement)
+  RECALL_ACCEPTED     // Settled, and receiver voluntarily refunded
+  RECALL_REJECTED     // Settled, but receiver declined refund request
 }
 
 enum EntryType {
@@ -48,8 +51,11 @@ model Transaction {
   status          TxStatus      @default(PENDING)
   reason          String?       // e.g. "expired", "rejected_by_nominee", "user_cancelled"
   bullJobId       String?       // Reference to BullMQ job so we can cancel/remove it
+  holdDurationSec Int           @default(60) // Configurable hold duration in seconds
+  recallReason    String?       // Reason provided when requesting recall
+  recalledAt      DateTime?     // When recall was requested
   createdAt       DateTime      @default(now())
-  settlesAt       DateTime?     // now + 60s (PENDING) or now + 24h (REQUIRES_APPROVAL)
+  settlesAt       DateTime?     // now + holdDurationSec (PENDING) or now + 24h (REQUIRES_APPROVAL)
   resolvedAt      DateTime?
   ledgerEntries   LedgerEntry[]
 }
