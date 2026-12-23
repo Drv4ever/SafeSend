@@ -1,4 +1,20 @@
-# SafeSend 🛡️
+<div align="center">
+
+# SafeSend
+
+**PERN simulated wallet with a 60-Second Undo Shield, nominee-gated approvals, BullMQ delayed settlement, and PostgreSQL row-level locking.**
+
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-2D3748?style=flat-square&logo=prisma&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-BullMQ-DC382D?style=flat-square&logo=redis&logoColor=white)
+![Socket.io](https://img.shields.io/badge/Socket.io-010101?style=flat-square&logo=socket.io&logoColor=white)
+![React](https://img.shields.io/badge/React-Vite-61DAFB?style=flat-square&logo=react&logoColor=black)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
+
+</div>
+
+---
 
 SafeSend is a secure, premium simulated wallet built using the **PERN stack** (PostgreSQL, Express + TypeScript, React + TypeScript + Tailwind) that implements a **60-Second Undo Shield** and **Nominee-Gated Approvals** for transactions. 
 
@@ -70,13 +86,13 @@ A custom concurrency script (`scripts/load-test.ts`) simulates **100 concurrent 
 ### Load Test Results
 
 | Scenario | Row Locking | Successes | Failures | Final Balance | Ledger Audit | Status |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Without Row-Level Locking** | **DISABLED** | 6 | 94 | ₹48,200 | ₹50,000 | **✅ PROTECTED** (Stale updates overwritten) |
-| **With Row-Level Locking** | **ENABLED** | 10 | 90 | ₹44,000 | ₹50,000 | **✅ PROTECTED** (Strict transaction order) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| **Without Row-Level Locking** | **DISABLED** | 6 | 94 | ₹48,200 | ₹50,000 | **⚠️ LOST UPDATE** (Expected ₹46,400 for 6 × ₹600) |
+| **With Row-Level Locking** | **ENABLED** | 10 | 90 | ₹44,000 | ₹50,000 | **✅ CONSISTENT** (Exact ₹6,000 deducted; strict order) |
 
 > [!NOTE]
-> - Under **DISABLED** locking, concurrent database transactions overwrite each other's cache updates based on stale balance reads, leading to lost updates (only ₹1,800 total deducted instead of ₹3,600).
-> - Under **ENABLED** locking, Postgres queues transaction locks sequentially, assuring correct state transitions, preventing race conditions, and correctly rejecting transfers once the sender's balance falls below the requested ₹600.
+> - Under **DISABLED** locking, concurrent transactions overwrite each other's `balanceCache` updates from stale reads, causing lost updates (only ₹1,800 deducted instead of ₹3,600). *(The script's `Status` assertion checks only non-negative balance and `<= 83` transfers — adding an exact conservation check `balanceCache === initial - successes * 600` catches this automatically.)*
+> - Under **ENABLED** locking, Postgres serializes row locks via `SELECT ... FOR UPDATE`, keeping `balanceCache` exactly aligned with accepted transfers (`₹50,000 − 10 × ₹600 = ₹44,000`). *`Ledger Audit` remains ₹50,000 until the 60s Undo Shield worker settles pending holds.*
 
 ---
 
@@ -131,4 +147,3 @@ Run the concurrency load test to observe row-level locking behavior:
 cd backend
 npm run test:concurrency
 ```
-# SafeSend
