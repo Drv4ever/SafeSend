@@ -3,7 +3,7 @@ import { prisma } from '../config/db.js';
 import { simulatedWalletProvider } from '../services/payment-provider.js';
 import { queueSettleJob, removeQueuedJob } from '../services/queue.service.js';
 import { socketService } from '../services/socket.service.js';
-import { createTransferSchema, recallRequestSchema } from '../validators/transfer.validator.js';
+import { createTransferSchema, recallRequestSchema, rejectRecallSchema } from '../validators/transfer.validator.js';
 
 export async function createTransfer(req: Request, res: Response) {
   try {
@@ -44,6 +44,8 @@ export async function createTransfer(req: Request, res: Response) {
           receiver: existingTx.receiver,
           createdAt: existingTx.createdAt,
           holdDurationSec: existingTx.holdDurationSec,
+          settlesAt: existingTx.settlesAt,
+          reason: existingTx.reason,
         },
       });
     }
@@ -466,8 +468,11 @@ export async function rejectRecall(req: Request, res: Response) {
     }
 
     const { id } = req.params;
-    const { reason } = req.body;
-    const rejectedTx = await simulatedWalletProvider.rejectRecall(id, req.user.id, reason);
+    const validation = rejectRecallSchema.safeParse(req.body ?? {});
+    if (!validation.success) {
+      return res.status(400).json({ error: validation.error.errors[0].message });
+    }
+    const rejectedTx = await simulatedWalletProvider.rejectRecall(id, req.user.id, validation.data.reason);
 
     // Notify both parties
     socketService.emitToUsers(

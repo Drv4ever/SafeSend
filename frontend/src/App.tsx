@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SocketProvider, useSocket } from './context/SocketContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -50,6 +50,18 @@ function SafeSendApp() {
   const [incomingTx, setIncomingTx] = useState<any | null>(null);
   const [incomingCountdown, setIncomingCountdown] = useState<number | null>(null);
 
+  // Refs avoid re-subscribing Socket.io listeners on every active transfer state update
+  const activeUndoTxRef = useRef<any | null>(null);
+  const incomingTxRef = useRef<any | null>(null);
+
+  useEffect(() => {
+    activeUndoTxRef.current = activeUndoTx;
+  }, [activeUndoTx]);
+
+  useEffect(() => {
+    incomingTxRef.current = incomingTx;
+  }, [incomingTx]);
+
   // Nominee real-time approval state
   const [realtimeApprovalTx, setRealtimeApprovalTx] = useState<any | null>(null);
 
@@ -89,7 +101,7 @@ function SafeSendApp() {
 
     // 1. Sender Countdown Ticks
     socket.on('transfer:countdown', (data: { txId: string; secondsLeft: number }) => {
-      if (activeUndoTx && activeUndoTx.id === data.txId) {
+      if (activeUndoTxRef.current && activeUndoTxRef.current.id === data.txId) {
         setActiveUndoCountdown(data.secondsLeft);
       }
     });
@@ -139,7 +151,7 @@ function SafeSendApp() {
       fetchTransactions();
       refreshProfile();
 
-      if (activeUndoTx && activeUndoTx.id === data.transaction.id) {
+      if (activeUndoTxRef.current && activeUndoTxRef.current.id === data.transaction.id) {
         setActiveUndoTx(data.transaction);
         if (data.transaction.status === 'COMPLETED') {
           setActiveUndoCountdown(0);
@@ -149,7 +161,7 @@ function SafeSendApp() {
         }
       }
 
-      if (incomingTx && incomingTx.id === data.transaction.id) {
+      if (incomingTxRef.current && incomingTxRef.current.id === data.transaction.id) {
         setIncomingTx(null);
         setIncomingCountdown(null);
       }
@@ -164,7 +176,7 @@ function SafeSendApp() {
       socket.off('transfer:recall-resolved');
       socket.off('transfer:resolved');
     };
-  }, [socket, activeUndoTx, incomingTx]);
+  }, [socket]);
 
   if (loading) {
     return (
@@ -259,9 +271,12 @@ function SafeSendApp() {
         open={showSendModal}
         onOpenChange={setShowSendModal}
         onTransferSuccess={(tx) => {
-          setActiveUndoTx(tx);
-          setActiveUndoCountdown(tx.holdDurationSec || 60);
+          if (tx.status === 'PENDING') {
+            setActiveUndoTx(tx);
+            setActiveUndoCountdown(tx.holdDurationSec || 60);
+          }
           fetchTransactions();
+          refreshProfile();
         }}
       />
 

@@ -8,7 +8,11 @@ export const createTransferSchema = z.object({
 });
 
 export const recallRequestSchema = z.object({
-  reason: z.string().min(3, 'Reason must be at least 3 characters long').max(300, 'Reason cannot exceed 300 characters'),
+  reason: z.string().trim().min(3, 'Reason must be at least 3 characters long').max(300, 'Reason cannot exceed 300 characters'),
+});
+
+export const rejectRecallSchema = z.object({
+  reason: z.string().trim().max(300, 'Reason cannot exceed 300 characters').optional(),
 });
 
 export const setNomineeSchema = z.object({

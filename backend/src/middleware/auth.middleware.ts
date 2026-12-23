@@ -1,8 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../config/db.js';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'safesend-premium-wallet-super-secret-jwt-key-2026';
+import { env } from '../config/env.js';
 
 export interface TokenPayload {
   userId: string;
@@ -17,7 +16,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     }
 
     const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, JWT_SECRET) as TokenPayload;
+    const decoded = jwt.verify(token, env.JWT_SECRET) as TokenPayload;
 
     const user = await prisma.user.findUnique({
       where: { id: decoded.userId },

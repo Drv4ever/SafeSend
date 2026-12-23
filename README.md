@@ -81,18 +81,24 @@ flowchart TD
 
 SafeSend implements **Row-Level Locking** (`SELECT ... FOR UPDATE`) in Postgres transactions to guarantee that even under heavy concurrent attacks, the wallet balance can never be double-spent.
 
-A custom concurrency script (`scripts/load-test.ts`) simulates **100 concurrent requests of ₹600 each** (total ₹60,000 requested) on a single sender account with a ₹50,000 starting balance:
-
-### Load Test Results
-
-| Scenario | Row Locking | Successes | Failures | Final Balance | Ledger Audit | Status |
-| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Without Row-Level Locking** | **DISABLED** | 6 | 94 | ₹48,200 | ₹50,000 | **⚠️ LOST UPDATE** (Expected ₹46,400 for 6 × ₹600) |
-| **With Row-Level Locking** | **ENABLED** | 10 | 90 | ₹44,000 | ₹50,000 | **✅ CONSISTENT** (Exact ₹6,000 deducted; strict order) |
+A custom concurrency script (`backend/scripts/load-test.ts`) seeds a sender with **₹50,000** and a **configured nominee** (so the velocity check at 5 transfers does not reject requests with HTTP 400 before reaching `hold()`), then fires **100 concurrent `POST /transfer` requests of ₹600 each** (total ₹60,000 requested, theoretical max `floor(50000 / 600) = 83` successes). It checks exact conservation (`balanceCache === initial - successes * 600`) to catch both double-spends and lost updates automatically.
 
 > [!NOTE]
-> - Under **DISABLED** locking, concurrent transactions overwrite each other's `balanceCache` updates from stale reads, causing lost updates (only ₹1,800 deducted instead of ₹3,600). *(The script's `Status` assertion checks only non-negative balance and `<= 83` transfers — adding an exact conservation check `balanceCache === initial - successes * 600` catches this automatically.)*
-> - Under **ENABLED** locking, Postgres serializes row locks via `SELECT ... FOR UPDATE`, keeping `balanceCache` exactly aligned with accepted transfers (`₹50,000 − 10 × ₹600 = ₹44,000`). *`Ledger Audit` remains ₹50,000 until the 60s Undo Shield worker settles pending holds.*
+> A prior run (before adding the nominee to bypass early velocity rejections) already showed **lost updates with row locking disabled** (6 successes, `₹48,200` balance instead of `₹46,400`) vs. **strict consistency with row locking enabled** (10 successes, exact `₹44,000` balance). Re-run `npm run test:concurrency --prefix backend` with PostgreSQL (`:5433`) and Redis (`:6380`) running to populate full-contention benchmark figures:
+>
+> | Scenario | Row Locking | Successes | Failures | Final Balance | Expected Balance | Drift | Status |
+> | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+> | **Without Row-Level Locking** | **DISABLED** | _Pending re-run_ | _Pending re-run_ | _Pending_ | _Pending_ | _Pending_ | — |
+> | **With Row-Level Locking** | **ENABLED** | _Pending re-run_ | _Pending re-run_ | _Pending_ | _Pending_ | _Pending_ | — |
+
+---
+
+## Reliability & Recovery Guarantees
+
+- **BullMQ Retry & DLQ Retention**: Settlement jobs retry up to 3 times with exponential backoff (`2s` base). Failed jobs are retained (`removeOnFail: false`) for inspection instead of silently discarded.
+- **Race-Safe Worker (`settlement.service.ts`)**: `cancel` vs. `capture` state conflicts are handled as idempotent no-ops—never overwriting `CANCELLED` with `EXPIRED`. Transient errors are re-thrown for BullMQ retry instead of stranding held funds.
+- **Stale-Hold Reconciliation**: On server startup and every 60 seconds, `reconcileStaleTransactions()` sweeps any `PENDING` or `REQUIRES_APPROVAL` rows past `settlesAt` so holds recover even if Redis or the worker went down.
+- **Graceful Shutdown & Strict Env Config**: `backend/src/config/env.ts` fails fast if `JWT_SECRET` is unset (outside `NODE_ENV=test`), and `server.ts` cleanly closes timers, Socket.io, BullMQ, Redis, and Prisma on `SIGINT`/`SIGTERM`.
 
 ---
 
@@ -114,12 +120,13 @@ Install dependencies for both folders from the project root:
 npm run install-all
 ```
 
-### 3. Setup Database Schema
-Generate the Prisma client and push the schema to PostgreSQL:
+### 3. Setup Database Schema & Demo Seed
+Generate the Prisma client, push the schema to PostgreSQL, and optionally seed demo accounts (`alice@safesend.com`, `bob@safesend.com`, `guardian@safesend.com`, password `password123`):
 ```bash
 cd backend
 npx prisma generate
 npx prisma db push
+npm run prisma:seed
 ```
 
 ### 4. Run the Servers Concurrently

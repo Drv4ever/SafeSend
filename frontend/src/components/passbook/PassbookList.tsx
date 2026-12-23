@@ -16,6 +16,8 @@ import {
   RotateCcw as RecallIcon,
 } from 'lucide-react';
 
+import { TransactionDetailDialog } from './TransactionDetailDialog';
+
 interface PassbookListProps {
   transactions: any[];
   onRefresh: () => void;
@@ -32,6 +34,7 @@ export const PassbookList: React.FC<PassbookListProps> = ({
   const { user } = useAuth();
   const [filter, setFilter] = useState<'all' | 'sent' | 'received' | 'pending'>('all');
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [selectedTxId, setSelectedTxId] = useState<string | null>(null);
 
   if (!user) return null;
 
@@ -175,7 +178,19 @@ export const PassbookList: React.FC<PassbookListProps> = ({
               });
 
               return (
-                <div key={tx.id} className="py-3.5 flex items-center justify-between gap-3 text-xs">
+                <div
+                  key={tx.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedTxId(tx.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedTxId(tx.id);
+                    }
+                  }}
+                  className="py-3.5 px-1.5 -mx-1.5 rounded-lg flex items-center justify-between gap-3 text-xs cursor-pointer hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
+                >
                   {/* Left: Direction icon & Counterpart Info */}
                   <div className="flex items-center gap-3 min-w-0">
                     <div
@@ -224,7 +239,10 @@ export const PassbookList: React.FC<PassbookListProps> = ({
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => onRequestRecall(tx)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onRequestRecall(tx);
+                          }}
                           className="h-6 px-2 text-[10px] text-muted-foreground hover:text-foreground rounded-lg"
                         >
                           Request Return
@@ -235,7 +253,10 @@ export const PassbookList: React.FC<PassbookListProps> = ({
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => onReviewRecall(tx)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onReviewRecall(tx);
+                          }}
                           className="h-6 px-2 text-[10px] font-bold text-amber-600 dark:text-amber-400 border-amber-500/40 rounded-lg animate-pulse"
                         >
                           Review Return
@@ -249,6 +270,11 @@ export const PassbookList: React.FC<PassbookListProps> = ({
           </div>
         )}
       </CardContent>
+
+      <TransactionDetailDialog
+        transactionId={selectedTxId}
+        onClose={() => setSelectedTxId(null)}
+      />
     </Card>
   );
 };

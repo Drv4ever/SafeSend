@@ -5,6 +5,7 @@ export interface User {
   name: string;
   email: string;
   balance: number;
+  auditBalance?: number;
   safetyLimit: number;
   nominee?: {
     id: string;

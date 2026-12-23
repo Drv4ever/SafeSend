@@ -1,6 +1,7 @@
 import request from 'supertest';
 import app from '../src/app.js';
 import { prisma } from '../src/config/db.js';
+import { simulatedWalletProvider } from '../src/services/payment-provider.js';
 import { redisConnection, transferQueue, transferWorker } from '../src/services/queue.service.js';
 import crypto from 'crypto';
 
@@ -357,5 +358,60 @@ describe('Transfer 60s Shield Integration Tests', () => {
 
     const ledgerEntries = await prisma.ledgerEntry.findMany({ where: { transactionId: txId } });
     expect(ledgerEntries.length).toBe(4);
+  });
+
+  test('Race condition: concurrent cancel vs capture allows exactly one winner', async () => {
+    // Clear recent transactions so the velocity rule does not route this to REQUIRES_APPROVAL
+    await prisma.ledgerEntry.deleteMany({});
+    await prisma.transaction.deleteMany({});
+
+    const senderBefore = await prisma.user.findUnique({ where: { id: userAId } });
+    const receiverBefore = await prisma.user.findUnique({ where: { id: userBId } });
+    const amount = 250.0;
+
+    // NODE_ENV=test overrides hold delay to 500ms, so race immediately after creation.
+    const sendRes = await request(app)
+      .post('/transfer')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .send({
+        receiverEmail: userBEmail,
+        amount,
+        idempotencyKey: crypto.randomUUID(),
+        holdDurationSec: 60,
+      });
+
+    expect(sendRes.status).toBe(201);
+    const txId = sendRes.body.transaction.id;
+
+    // Fire HTTP cancel and direct worker capture concurrently against the same row lock
+    const [cancelOutcome, captureOutcome] = await Promise.allSettled([
+      request(app)
+        .post(`/transfer/${txId}/cancel`)
+        .set('Authorization', `Bearer ${userAToken}`),
+      simulatedWalletProvider.capture(txId),
+    ]);
+
+    const cancelWon = cancelOutcome.status === 'fulfilled' && cancelOutcome.value.status === 200;
+    const captureWon = captureOutcome.status === 'fulfilled';
+
+    // Exactly one state transition must win
+    expect(cancelWon !== captureWon).toBe(true);
+
+    const finalTx = await prisma.transaction.findUnique({ where: { id: txId } });
+    const ledgerEntries = await prisma.ledgerEntry.findMany({ where: { transactionId: txId } });
+    const senderAfter = await prisma.user.findUnique({ where: { id: userAId } });
+    const receiverAfter = await prisma.user.findUnique({ where: { id: userBId } });
+
+    if (cancelWon) {
+      expect(finalTx?.status).toBe('CANCELLED');
+      expect(ledgerEntries.length).toBe(0);
+      expect(Number(senderAfter?.balanceCache)).toBe(Number(senderBefore?.balanceCache));
+      expect(Number(receiverAfter?.balanceCache)).toBe(Number(receiverBefore?.balanceCache));
+    } else {
+      expect(finalTx?.status).toBe('COMPLETED');
+      expect(ledgerEntries.length).toBe(2);
+      expect(Number(senderAfter?.balanceCache)).toBe(Number(senderBefore?.balanceCache) - amount);
+      expect(Number(receiverAfter?.balanceCache)).toBe(Number(receiverBefore?.balanceCache) + amount);
+    }
   });
 });

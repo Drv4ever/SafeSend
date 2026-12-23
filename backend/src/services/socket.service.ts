@@ -1,8 +1,7 @@
 import { Server, Socket } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import { TokenPayload } from '../middleware/auth.middleware.js';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'safesend-premium-wallet-super-secret-jwt-key-2026';
+import { env } from '../config/env.js';
 
 class SocketService {
   private io: Server | null = null;
@@ -19,7 +18,7 @@ class SocketService {
       }
 
       try {
-        const decoded = jwt.verify(token, JWT_SECRET) as TokenPayload;
+        const decoded = jwt.verify(token, env.JWT_SECRET) as TokenPayload;
         socket.data.userId = decoded.userId;
         next();
       } catch (err) {
@@ -78,6 +77,17 @@ class SocketService {
     if (interval) {
       clearInterval(interval);
       this.activeCountdowns.delete(txId);
+    }
+  }
+
+  shutdown() {
+    for (const interval of this.activeCountdowns.values()) {
+      clearInterval(interval);
+    }
+    this.activeCountdowns.clear();
+    if (this.io) {
+      this.io.close();
+      this.io = null;
     }
   }
 }

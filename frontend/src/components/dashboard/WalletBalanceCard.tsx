@@ -49,8 +49,28 @@ export const WalletBalanceCard: React.FC<WalletBalanceCardProps> = ({ onRefresh 
 
       <CardContent className="space-y-6 pt-2">
         {/* Main numeric balance */}
-        <div className="space-y-1" aria-live="polite">
-          <CardDescription className="text-xs font-medium">Available Balance</CardDescription>
+        <div className="space-y-1.5" aria-live="polite">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <CardDescription className="text-xs font-medium">Available Balance</CardDescription>
+            {user.auditBalance !== undefined && (
+              Math.abs(user.auditBalance - user.balance) < 0.01 ? (
+                <Badge
+                  variant="outline"
+                  className="text-[10px] py-0 px-2 gap-1 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-medium"
+                >
+                  <ShieldCheck className="w-3 h-3" aria-hidden="true" />
+                  <span>Ledger Verified</span>
+                </Badge>
+              ) : (
+                <Badge
+                  variant="outline"
+                  className="text-[10px] py-0 px-2 gap-1 border-amber-500/30 text-amber-600 dark:text-amber-400 font-medium"
+                >
+                  <span>Settled Ledger: ₹{user.auditBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                </Badge>
+              )
+            )}
+          </div>
           <div className="text-3xl sm:text-4xl font-extrabold tracking-tight">
             ₹{user.balance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
