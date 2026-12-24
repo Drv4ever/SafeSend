@@ -7,83 +7,105 @@
 
 @layer base {
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
+    background-image:
+      radial-gradient(ellipse 90% 45% at 50% -15%, color-mix(in oklch, var(--primary) 11%, transparent), transparent);
+    background-attachment: fixed;
   }
   .theme {
     --font-heading: var(--font-sans);
     --font-sans: 'Geist Variable', sans-serif;
   }
+  /* YONO SBI / Paytm inspired trust-blue banking palette */
   :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
+    --background: oklch(0.972 0.008 245);
+    --foreground: oklch(0.18 0.03 255);
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
+    --card-foreground: oklch(0.18 0.03 255);
     --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --popover-foreground: oklch(0.18 0.03 255);
+    --primary: oklch(0.45 0.19 258);
+    --primary-foreground: oklch(0.99 0.004 250);
+    --secondary: oklch(0.945 0.018 245);
+    --secondary-foreground: oklch(0.26 0.06 255);
+    --muted: oklch(0.95 0.012 245);
+    --muted-foreground: oklch(0.48 0.025 250);
+    --accent: oklch(0.935 0.028 242);
+    --accent-foreground: oklch(0.28 0.09 258);
+    --destructive: oklch(0.57 0.23 27);
+    --border: oklch(0.895 0.015 245);
+    --input: oklch(0.895 0.015 245);
+    --ring: oklch(0.52 0.18 258);
+    --chart-1: oklch(0.58 0.18 250);
+    --chart-2: oklch(0.45 0.19 258);
+    --chart-3: oklch(0.62 0.15 162);
+    --chart-4: oklch(0.72 0.15 70);
+    --chart-5: oklch(0.35 0.12 265);
+    --radius: 0.875rem;
+    --sidebar: oklch(0.98 0.006 245);
+    --sidebar-foreground: oklch(0.18 0.03 255);
+    --sidebar-primary: oklch(0.45 0.19 258);
+    --sidebar-primary-foreground: oklch(0.99 0.004 250);
+    --sidebar-accent: oklch(0.935 0.028 242);
+    --sidebar-accent-foreground: oklch(0.28 0.09 258);
+    --sidebar-border: oklch(0.895 0.015 245);
+    --sidebar-ring: oklch(0.52 0.18 258);
   }
   .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
+    --background: oklch(0.145 0.022 255);
+    --foreground: oklch(0.96 0.008 240);
+    --card: oklch(0.195 0.024 255);
+    --card-foreground: oklch(0.96 0.008 240);
+    --popover: oklch(0.195 0.024 255);
+    --popover-foreground: oklch(0.96 0.008 240);
+    --primary: oklch(0.64 0.175 245);
+    --primary-foreground: oklch(0.14 0.03 255);
+    --secondary: oklch(0.25 0.028 255);
+    --secondary-foreground: oklch(0.94 0.01 240);
+    --muted: oklch(0.24 0.024 255);
+    --muted-foreground: oklch(0.7 0.02 245);
+    --accent: oklch(0.26 0.045 250);
+    --accent-foreground: oklch(0.88 0.06 235);
+    --destructive: oklch(0.68 0.19 22);
     --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --input: oklch(1 0 0 / 14%);
+    --ring: oklch(0.64 0.175 245);
+    --chart-1: oklch(0.68 0.17 245);
+    --chart-2: oklch(0.55 0.18 258);
+    --chart-3: oklch(0.68 0.15 162);
+    --chart-4: oklch(0.76 0.15 70);
+    --chart-5: oklch(0.45 0.14 265);
+    --sidebar: oklch(0.195 0.024 255);
+    --sidebar-foreground: oklch(0.96 0.008 240);
+    --sidebar-primary: oklch(0.64 0.175 245);
+    --sidebar-primary-foreground: oklch(0.14 0.03 255);
+    --sidebar-accent: oklch(0.26 0.045 250);
+    --sidebar-accent-foreground: oklch(0.88 0.06 235);
     --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --sidebar-ring: oklch(0.64 0.175 245);
   }
   * {
     @apply border-border;
   }
   html {
     @apply font-sans;
+  }
+}
+
+@layer utilities {
+  .tabular-nums-money {
+    font-variant-numeric: tabular-nums;
+  }
+  .bank-card-gradient {
+    background:
+      radial-gradient(circle at 88% 18%, rgba(56, 189, 248, 0.32), transparent 42%),
+      radial-gradient(circle at 12% 90%, rgba(16, 185, 129, 0.22), transparent 45%),
+      linear-gradient(135deg, #002970 0%, #0b3c8c 52%, #0073cf 100%);
+  }
+  .dark .bank-card-gradient {
+    background:
+      radial-gradient(circle at 88% 18%, rgba(56, 189, 248, 0.26), transparent 42%),
+      radial-gradient(circle at 12% 90%, rgba(16, 185, 129, 0.18), transparent 45%),
+      linear-gradient(135deg, #081e4a 0%, #0f2f70 55%, #0759a8 100%);
   }
 }

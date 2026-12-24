@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import {
   Dialog,
@@ -27,15 +27,24 @@ interface SendMoneyDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onTransferSuccess: (transaction: any) => void;
+  initialEmail?: string;
 }
 
 export const SendMoneyDialog: React.FC<SendMoneyDialogProps> = ({
   open,
   onOpenChange,
   onTransferSuccess,
+  initialEmail = '',
 }) => {
   const { user, token, refreshProfile } = useAuth();
-  const [recipientEmail, setRecipientEmail] = useState('');
+  const [recipientEmail, setRecipientEmail] = useState(initialEmail);
+
+  useEffect(() => {
+    if (open) {
+      setRecipientEmail(initialEmail);
+      setErrorMessage('');
+    }
+  }, [open, initialEmail]);
   const [amount, setAmount] = useState('');
   const [holdDurationSec, setHoldDurationSec] = useState('60');
   const [isSubmitting, setIsSubmitting] = useState(false);

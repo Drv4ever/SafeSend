@@ -44,6 +44,7 @@ function SafeSendApp() {
 
   // Modals & Active Transfer States
   const [showSendModal, setShowSendModal] = useState(false);
+  const [prefillRecipientEmail, setPrefillRecipientEmail] = useState('');
   const [activeUndoTx, setActiveUndoTx] = useState<any | null>(null);
   const [activeUndoCountdown, setActiveUndoCountdown] = useState<number | null>(null);
 
@@ -193,19 +194,19 @@ function SafeSendApp() {
   // If unauthenticated, render Auth Card
   if (!user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background text-foreground p-4">
+      <div className="min-h-screen flex items-center justify-center text-foreground px-4 py-10 sm:px-6">
         <AuthCard />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div className="min-h-screen text-foreground flex flex-col">
       {/* Top Navigation */}
-      <Navbar />
+      <Navbar activeTab={activeTab} onSelectTab={setActiveTab} />
 
       {/* Main Container */}
-      <main className="flex-1 max-w-2xl w-full mx-auto p-4 sm:p-6 md:p-8 space-y-6">
+      <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-5">
         {/* Real-time Incoming Payment Alert for Receiver */}
         <IncomingPaymentBanner
           transaction={incomingTx}
@@ -224,14 +225,37 @@ function SafeSendApp() {
 
         {/* Dynamic Tab Views */}
         {activeTab === 'dashboard' && (
-          <div className="space-y-6">
-            {/* Wallet Balance Card */}
-            <WalletBalanceCard onRefresh={refreshProfile} />
+          <div className="space-y-5">
+            {/* Compact greeting row */}
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h1 className="text-lg sm:text-xl font-extrabold tracking-tight">
+                  Hi, {user.name.split(' ')[0]}
+                </h1>
+                <p className="text-xs text-muted-foreground">
+                  Your transfers are shielded by Undo Hold, Nominee Gating &amp; 72h Recall.
+                </p>
+              </div>
+            </div>
 
-            {/* Quick Actions */}
+            {/* Hero Bank Wallet Balance Card */}
+            <WalletBalanceCard
+              onRefresh={refreshProfile}
+              onOpenSend={() => {
+                setPrefillRecipientEmail('');
+                setShowSendModal(true);
+              }}
+              onOpenSafety={() => setActiveTab('limits')}
+            />
+
+            {/* Quick Services & Quick Pay Contacts */}
             <QuickActions
-              onOpenSend={() => setShowSendModal(true)}
+              onOpenSend={(email) => {
+                setPrefillRecipientEmail(email || '');
+                setShowSendModal(true);
+              }}
               onOpenQr={() => {
+                setPrefillRecipientEmail('');
                 setShowSendModal(true);
                 toast.info('Simulated QR scan: Enter payment details to send with Undo Shield.');
               }}
@@ -271,6 +295,7 @@ function SafeSendApp() {
       <SendMoneyDialog
         open={showSendModal}
         onOpenChange={setShowSendModal}
+        initialEmail={prefillRecipientEmail}
         onTransferSuccess={(tx) => {
           if (tx.status === 'PENDING') {
             setActiveUndoTx(tx);

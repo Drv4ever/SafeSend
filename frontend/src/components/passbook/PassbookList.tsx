@@ -14,6 +14,7 @@ import {
   RotateCcw,
   RefreshCw,
   RotateCcw as RecallIcon,
+  ChevronRight,
 } from 'lucide-react';
 
 import { TransactionDetailDialog } from './TransactionDetailDialog';
@@ -126,12 +127,12 @@ export const PassbookList: React.FC<PassbookListProps> = ({
   };
 
   return (
-    <Card className="border shadow-sm">
+    <Card className="border shadow-sm rounded-2xl">
       <CardHeader className="flex flex-row items-center justify-between pb-3">
         <div>
-          <CardTitle className="text-base font-bold">Transaction Passbook</CardTitle>
+          <CardTitle className="text-base font-bold">Passbook &amp; History</CardTitle>
           <CardDescription className="text-xs">
-            Immutable ledger records and reversible transfer history.
+            Tap any transaction to inspect its double-entry ledger rows.
           </CardDescription>
         </div>
         <Button
@@ -222,47 +223,50 @@ export const PassbookList: React.FC<PassbookListProps> = ({
                   </div>
 
                   {/* Right: Amount & Status / Actions */}
-                  <div className="text-right shrink-0 space-y-1">
-                    <span
-                      className={`font-black text-sm block ${
-                        isSender ? 'text-foreground' : 'text-emerald-600 dark:text-emerald-400'
-                      }`}
-                    >
-                      {isSender ? '-' : '+'}₹{Number(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="text-right space-y-1">
+                      <span
+                        className={`font-extrabold text-sm block tabular-nums-money ${
+                          isSender ? 'text-foreground' : 'text-emerald-600 dark:text-emerald-400'
+                        }`}
+                      >
+                        {isSender ? '-' : '+'}₹{Number(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </span>
 
-                    <div className="flex items-center justify-end gap-1.5">
-                      {getStatusBadge(tx)}
+                      <div className="flex items-center justify-end gap-1.5">
+                        {getStatusBadge(tx)}
 
-                      {/* Recall Actions */}
-                      {isSender && tx.status === 'COMPLETED' && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onRequestRecall(tx);
-                          }}
-                          className="h-6 px-2 text-[10px] text-muted-foreground hover:text-foreground rounded-lg"
-                        >
-                          Request Return
-                        </Button>
-                      )}
+                        {/* Recall Actions */}
+                        {isSender && tx.status === 'COMPLETED' && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onRequestRecall(tx);
+                            }}
+                            className="h-6 px-2 text-[10px] text-muted-foreground hover:text-foreground rounded-lg"
+                          >
+                            Request Return
+                          </Button>
+                        )}
 
-                      {!isSender && tx.status === 'RECALL_REQUESTED' && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onReviewRecall(tx);
-                          }}
-                          className="h-6 px-2 text-[10px] font-bold text-amber-600 dark:text-amber-400 border-amber-500/40 rounded-lg animate-pulse"
-                        >
-                          Review Return
-                        </Button>
-                      )}
+                        {!isSender && tx.status === 'RECALL_REQUESTED' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onReviewRecall(tx);
+                            }}
+                            className="h-6 px-2 text-[10px] font-bold text-amber-600 dark:text-amber-400 border-amber-500/40 rounded-lg animate-pulse"
+                          >
+                            Review Return
+                          </Button>
+                        )}
+                      </div>
                     </div>
+                    <ChevronRight className="w-4 h-4 text-muted-foreground/50 hidden sm:block" aria-hidden="true" />
                   </div>
                 </div>
               );
