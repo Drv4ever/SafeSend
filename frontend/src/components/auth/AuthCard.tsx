@@ -6,8 +6,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Shield, ArrowRight, AlertCircle } from 'lucide-react';
+import { Separator } from '@/components/ui/separator';
+import { Shield, ArrowRight, AlertCircle, UserCheck, Send, ArrowDownLeft } from 'lucide-react';
 import { toast } from 'sonner';
+import { apiUrl } from '@/lib/api';
+
+const DEMO_ACCOUNTS = [
+  { label: 'Alice', role: 'Sender', email: 'alice@safesend.com', icon: Send },
+  { label: 'Bob', role: 'Receiver', email: 'bob@safesend.com', icon: ArrowDownLeft },
+  { label: 'Guardian', role: 'Nominee', email: 'guardian@safesend.com', icon: UserCheck },
+];
 
 export const AuthCard: React.FC = () => {
   const { login } = useAuth();
@@ -16,6 +24,7 @@ export const AuthCard: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [demoLoadingEmail, setDemoLoadingEmail] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -23,7 +32,7 @@ export const AuthCard: React.FC = () => {
     setIsSubmitting(true);
     setErrorMessage('');
 
-    const endpoint = tab === 'login' ? '/api/auth/login' : '/api/auth/signup';
+    const endpoint = apiUrl(tab === 'login' ? '/auth/login' : '/auth/signup');
     const payload = tab === 'login' ? { email, password } : { name, email, password };
 
     try {
@@ -40,10 +49,35 @@ export const AuthCard: React.FC = () => {
       } else {
         setErrorMessage(data.error || 'Authentication failed');
       }
-    } catch (err) {
+    } catch {
       setErrorMessage('Connection error to auth server');
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleDemoLogin = async (demoEmail: string) => {
+    setDemoLoadingEmail(demoEmail);
+    setErrorMessage('');
+
+    try {
+      const res = await fetch(apiUrl('/auth/login'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: demoEmail, password: 'password123' }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        login(data.token, data.user);
+        toast.success(`Signed in as demo user ${data.user.name}!`);
+      } else {
+        setErrorMessage(data.error || 'Demo login failed. Make sure demo accounts are seeded.');
+      }
+    } catch {
+      setErrorMessage('Connection error to auth server');
+    } finally {
+      setDemoLoadingEmail(null);
     }
   };
 
@@ -128,12 +162,41 @@ export const AuthCard: React.FC = () => {
 
             <Button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || demoLoadingEmail !== null}
               className="w-full rounded-xl text-xs font-bold gap-2 mt-4 py-5"
             >
               <span>{isSubmitting ? 'Authenticating...' : tab === 'login' ? 'Log In' : 'Sign Up & Seed ₹50,000'}</span>
               <ArrowRight className="w-4 h-4" />
             </Button>
+
+            {/* Quick 1-click demo accounts */}
+            <div className="pt-2 space-y-2.5">
+              <div className="flex items-center gap-2">
+                <Separator className="flex-1" />
+                <span className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground">
+                  Quick Demo Login
+                </span>
+                <Separator className="flex-1" />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {DEMO_ACCOUNTS.map(({ label, role, email: demoEmail, icon: Icon }) => (
+                  <Button
+                    key={demoEmail}
+                    type="button"
+                    variant="outline"
+                    disabled={isSubmitting || demoLoadingEmail !== null}
+                    onClick={() => handleDemoLogin(demoEmail)}
+                    className="h-auto py-2 px-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[11px]"
+                  >
+                    <Icon className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+                    <span className="font-bold leading-tight">
+                      {demoLoadingEmail === demoEmail ? '...' : label}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground leading-tight">{role}</span>
+                  </Button>
+                ))}
+              </div>
+            </div>
           </CardContent>
         </form>
       </Card>

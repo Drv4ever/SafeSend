@@ -5,6 +5,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { TooltipProvider } from './components/ui/tooltip';
 import { Toaster } from './components/ui/sonner';
 import { toast } from 'sonner';
+import { apiUrl } from './lib/api';
 
 import { Navbar } from './components/layout/Navbar';
 import { AuthCard } from './components/auth/AuthCard';
@@ -76,7 +77,7 @@ function SafeSendApp() {
   const fetchTransactions = async () => {
     if (!token) return;
     try {
-      const res = await fetch('/api/transactions', {
+      const res = await fetch(apiUrl('/transactions'), {
         headers: { 'Authorization': `Bearer ${token}` },
       });
       if (res.ok) {

@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 
 import { RotateCcw, Check, X, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
+import { apiUrl } from '@/lib/api';
 
 interface RecallResponseDialogProps {
   transaction: any | null;
@@ -34,7 +35,7 @@ export const RecallResponseDialog: React.FC<RecallResponseDialogProps> = ({
     setIsProcessing(true);
 
     try {
-      const res = await fetch(`/api/transfer/${transaction.id}/recall/accept`, {
+      const res = await fetch(apiUrl(`/transfer/${transaction.id}/recall/accept`), {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` },
       });
@@ -60,7 +61,7 @@ export const RecallResponseDialog: React.FC<RecallResponseDialogProps> = ({
     setIsProcessing(true);
 
     try {
-      const res = await fetch(`/api/transfer/${transaction.id}/recall/reject`, {
+      const res = await fetch(apiUrl(`/transfer/${transaction.id}/recall/reject`), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

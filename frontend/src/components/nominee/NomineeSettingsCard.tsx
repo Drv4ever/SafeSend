@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { UserCheck, AlertCircle, Info } from 'lucide-react';
 import { toast } from 'sonner';
+import { apiUrl } from '@/lib/api';
 
 interface NomineeSettingsCardProps {
   onSaved: () => void;
@@ -27,7 +28,7 @@ export const NomineeSettingsCard: React.FC<NomineeSettingsCardProps> = ({ onSave
     setErrorMsg('');
 
     try {
-      const res = await fetch('/api/users/me/nominee', {
+      const res = await fetch(apiUrl('/users/me/nominee'), {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',

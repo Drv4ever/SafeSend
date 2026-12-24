@@ -10,11 +10,15 @@ import {
 
 export { processSettlementJob, reconcileStaleTransactions, startReconciliationLoop, type SettlementOutcome };
 
-export const redisConnection = new Redis({
-  host: env.REDIS_HOST,
-  port: env.REDIS_PORT,
-  maxRetriesPerRequest: null, // Required by BullMQ
-});
+export const redisConnection = env.REDIS_URL
+  ? new Redis(env.REDIS_URL, {
+      maxRetriesPerRequest: null, // Required by BullMQ
+    })
+  : new Redis({
+      host: env.REDIS_HOST,
+      port: env.REDIS_PORT,
+      maxRetriesPerRequest: null, // Required by BullMQ
+    });
 
 // Create Queue with exponential backoff retries and retained failed jobs (DLQ inspection)
 export const transferQueue = new Queue('transferQueue', {

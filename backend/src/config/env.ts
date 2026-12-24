@@ -18,6 +18,7 @@ function getJwtSecret(): string {
 export const env = {
   PORT: Number(process.env.PORT) || 3000,
   JWT_SECRET: getJwtSecret(),
+  REDIS_URL: process.env.REDIS_URL?.trim() || undefined,
   REDIS_HOST: process.env.REDIS_HOST || 'localhost',
   REDIS_PORT: Number(process.env.REDIS_PORT) || 6380,
 };

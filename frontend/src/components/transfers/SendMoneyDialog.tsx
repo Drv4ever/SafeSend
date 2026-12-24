@@ -21,6 +21,7 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Clock, ShieldCheck, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import { apiUrl } from '@/lib/api';
 
 interface SendMoneyDialogProps {
   open: boolean;
@@ -52,7 +53,7 @@ export const SendMoneyDialog: React.FC<SendMoneyDialogProps> = ({
 
     try {
       const idempotencyKey = crypto.randomUUID();
-      const res = await fetch('/api/transfer', {
+      const res = await fetch(apiUrl('/transfer'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

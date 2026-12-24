@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { apiUrl } from '@/lib/api';
 
 export interface User {
   id: string;
@@ -63,7 +64,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshProfile = async () => {
     if (!token) return;
     try {
-      const res = await fetch('/api/users/me', {
+      const res = await fetch(apiUrl('/users/me'), {
         headers: {
           'Authorization': `Bearer ${token}`
         }

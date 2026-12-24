@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { useAuth } from './AuthContext.tsx';
+import { SOCKET_URL } from '@/lib/api';
 
 interface SocketContextType {
   socket: Socket | null;
@@ -24,11 +25,16 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return;
     }
 
-    // Connect to same origin (Vite proxy redirects /socket.io request to backend port 3000)
-    const newSocket = io({
-      auth: { token },
-      transports: ['websocket'],
-    });
+    // Connect to VITE_API_URL in production, or same origin in local dev (Vite proxy -> port 3000)
+    const newSocket = SOCKET_URL
+      ? io(SOCKET_URL, {
+          auth: { token },
+          transports: ['websocket'],
+        })
+      : io({
+          auth: { token },
+          transports: ['websocket'],
+        });
 
     newSocket.on('connect', () => {
       console.log('[Socket] Connected to server, ID:', newSocket.id);

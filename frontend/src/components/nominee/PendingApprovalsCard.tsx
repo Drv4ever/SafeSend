@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ShieldAlert, Check, X, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
+import { apiUrl } from '@/lib/api';
 
 interface PendingApprovalsCardProps {
   realtimeApprovalTx?: any | null;
@@ -23,7 +24,7 @@ export const PendingApprovalsCard: React.FC<PendingApprovalsCardProps> = ({
   const fetchPendingApprovals = async () => {
     if (!token) return;
     try {
-      const res = await fetch('/api/transfers/pending-approvals', {
+      const res = await fetch(apiUrl('/transfers/pending-approvals'), {
         headers: { 'Authorization': `Bearer ${token}` },
       });
       if (res.ok) {
@@ -43,7 +44,7 @@ export const PendingApprovalsCard: React.FC<PendingApprovalsCardProps> = ({
     if (!token) return;
     setLoadingTxId(txId);
     try {
-      const res = await fetch(`/api/transfer/${txId}/approve`, {
+      const res = await fetch(apiUrl(`/transfer/${txId}/approve`), {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` },
       });
@@ -67,7 +68,7 @@ export const PendingApprovalsCard: React.FC<PendingApprovalsCardProps> = ({
     if (!token) return;
     setLoadingTxId(txId);
     try {
-      const res = await fetch(`/api/transfer/${txId}/reject`, {
+      const res = await fetch(apiUrl(`/transfer/${txId}/reject`), {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` },
       });

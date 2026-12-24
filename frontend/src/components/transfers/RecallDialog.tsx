@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { RotateCcw, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import { apiUrl } from '@/lib/api';
 
 interface RecallDialogProps {
   transaction: any | null;
@@ -41,7 +42,7 @@ export const RecallDialog: React.FC<RecallDialogProps> = ({
     setErrorMessage('');
 
     try {
-      const res = await fetch(`/api/transfer/${transaction.id}/recall`, {
+      const res = await fetch(apiUrl(`/transfer/${transaction.id}/recall`), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

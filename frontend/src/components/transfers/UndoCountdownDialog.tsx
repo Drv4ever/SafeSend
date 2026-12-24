@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Undo2, CheckCircle2, AlertTriangle, Clock } from 'lucide-react';
 import { toast } from 'sonner';
+import { apiUrl } from '@/lib/api';
 
 interface UndoCountdownDialogProps {
   transaction: any | null;
@@ -39,7 +40,7 @@ export const UndoCountdownDialog: React.FC<UndoCountdownDialogProps> = ({
     setIsCancelling(true);
 
     try {
-      const res = await fetch(`/api/transfer/${transaction.id}/cancel`, {
+      const res = await fetch(apiUrl(`/transfer/${transaction.id}/cancel`), {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` },
       });

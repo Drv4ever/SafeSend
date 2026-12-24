@@ -10,6 +10,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { BookOpen, AlertCircle } from 'lucide-react';
+import { apiUrl } from '@/lib/api';
 
 interface TransactionDetailDialogProps {
   transactionId: string | null;
@@ -36,7 +37,7 @@ export const TransactionDetailDialog: React.FC<TransactionDetailDialogProps> = (
     setLoading(true);
     setError('');
 
-    fetch(`/api/transactions/${transactionId}`, {
+    fetch(apiUrl(`/transactions/${transactionId}`), {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(async (res) => {
