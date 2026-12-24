@@ -38,6 +38,8 @@ It protects users from accidental transfers, high-velocity fraud spikes, and con
 
 ## Technical Stack & Architecture
 
+[![Architecture diagram of drv4ever/safesend](https://gitdiagram.com/drv4ever/safesend/diagram.png)](https://gitdiagram.com/drv4ever/safesend?utm_source=readme&utm_medium=picture)
+
 ```mermaid
 flowchart TD
     subgraph Frontend [React Web Client]
