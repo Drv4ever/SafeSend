@@ -1,10 +1,12 @@
+
+// A seed script is a script that automatically inserts initial or sample data into your database.
 import bcrypt from 'bcryptjs';
 import { prisma } from '../src/config/db.js';
 
 const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
 const SYSTEM_INITIAL_BALANCE = 1000000000.0;
 const SEED_AMOUNT = 50000.0;
-
+// SEE ALREADY EXISTING USER FROM THE PREVIOUS USERE 
 async function ensureDemoUser(name: string, email: string, passwordHash: string) {
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
@@ -67,6 +69,7 @@ async function ensureDemoUser(name: string, email: string, passwordHash: string)
     return user;
   });
 }
+// initialize everythig properly 
 
 async function main() {
   console.log('Seeding SafeSend demo accounts...');
@@ -103,10 +106,13 @@ async function main() {
   console.log('  - guardian@safesend.com / password123');
 }
 
+
+// Script end mein Prisma disconnect karta hai; failure par error print karke non-zero exit set karta hai.
+
 main()
   .catch((err) => {
     console.error('Seed failed:', err);
-    process.exit(1);
+    throw err;
   })
   .finally(async () => {
     await prisma.$disconnect();

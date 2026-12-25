@@ -80,14 +80,22 @@ class SocketService {
     }
   }
 
-  shutdown() {
+  async shutdown(): Promise<void> {
     for (const interval of this.activeCountdowns.values()) {
       clearInterval(interval);
     }
     this.activeCountdowns.clear();
     if (this.io) {
-      this.io.close();
+      const io = this.io;
       this.io = null;
+      await new Promise<void>((resolve) => {
+        io.close((err) => {
+          if (err && (err as NodeJS.ErrnoException).code !== 'ERR_SERVER_NOT_RUNNING') {
+            console.error('[Socket] Error closing Socket.io server:', err);
+          }
+          resolve();
+        });
+      });
     }
   }
 }
