@@ -41,6 +41,8 @@ export async function signup(req: Request, res: Response) {
       });
 
       // 2. Lock and decrement the system treasury balance accurately
+      //  use for update to prevent race condition 
+      
       const systemRows = await tx.$queryRaw<any[]>`
         SELECT id, "balanceCache" FROM "User" WHERE email = 'system@safesend.com' FOR UPDATE
       `;

@@ -19,3 +19,12 @@ export const setNomineeSchema = z.object({
   nomineeEmail: z.string().email('Invalid nominee email address'),
   safetyLimit: z.number().positive('Safety limit must be greater than zero'),
 });
+
+
+// why particularly used zod 
+
+// Q: Why did you use Zod instead of normal TypeScript interfaces?
+
+// Answer:
+
+// "TypeScript interfaces provide compile-time type checking, but incoming API requests come from external sources and cannot be trusted. TypeScript cannot guarantee that runtime data follows an interface. I used Zod to validate incoming request data at runtime, enforce business-related input constraints, and return meaningful validation errors before processing the request."

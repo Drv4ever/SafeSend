@@ -9,6 +9,17 @@ export interface PaymentProvider {
   rejectRecall(txId: string, receiverId: string, reason?: string): Promise<any>;
 }
 
+
+// Function	Kaam
+// hold()	Sender ke paise temporarily deduct/hold karna
+// capture()	Receiver ko paise dena
+// release()	Sender ko held money refund karna
+// requestRecall()	Sender completed transfer ko recall karne ki request kare
+// reverse()	Receiver refund accept kare
+// rejectRecall()	Receiver recall reject kare
+// Promise ka matlab function asynchronous hai.
+// 2. withTransactionRetry()
+
 /**
  * Executes a database operation with exponential backoff retry on deadlocks or serialization failures.
  */
@@ -35,6 +46,9 @@ async function withTransactionRetry<T>(fn: () => Promise<T>, maxRetries = 3): Pr
   }
   throw new Error('Transaction failed after maximum retries');
 }
+
+
+
 
 export class SimulatedWalletProvider implements PaymentProvider {
   /**

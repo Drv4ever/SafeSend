@@ -9,7 +9,7 @@ import {
 } from './settlement.service.js';
 
 export { processSettlementJob, reconcileStaleTransactions, startReconciliationLoop, type SettlementOutcome };
-
+//  reddis connecting 
 export const redisConnection = env.REDIS_URL
   ? new Redis(env.REDIS_URL, {
       maxRetriesPerRequest: null, // Required by BullMQ
@@ -59,7 +59,7 @@ export async function removeQueuedJob(jobId: string): Promise<void> {
     await job.remove();
   }
 }
-
+// create a worker 
 export const transferWorker = new Worker(
   'transferQueue',
   async (job: Job) => {
@@ -78,3 +78,13 @@ transferWorker.on('failed', (job, err) => {
     err.message
   );
 });
+
+ // exponential backoff 
+
+ 
+
+
+// Failure ke baad retry karne se pehle wait karega.
+// - First retry: 2 seconds.
+// - Second retry: 4 seconds.
+// Matlab retry delay exponentially increase hota hai.

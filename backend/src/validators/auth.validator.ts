@@ -10,3 +10,14 @@ export const loginSchema = z.object({
   email: z.string().trim().email('Invalid email address'),
   password: z.string().min(1, 'Password is required'),
 });
+
+
+
+
+// why particularly used zod 
+
+// Q: Why did you use Zod instead of normal TypeScript interfaces?
+
+// Answer:
+
+// "TypeScript interfaces provide compile-time type checking, but incoming API requests come from external sources and cannot be trusted. TypeScript cannot guarantee that runtime data follows an interface. I used Zod to validate incoming request data at runtime, enforce business-related input constraints, and return meaningful validation errors before processing the request."
