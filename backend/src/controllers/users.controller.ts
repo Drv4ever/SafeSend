@@ -2,6 +2,10 @@ import { Request, Response } from 'express';
 import { prisma } from '../config/db.js';
 import { setNomineeSchema } from '../validators/transfer.validator.js';
 
+
+
+// getMe() current user + nominee details laata hai.
+
 export async function getMe(req: Request, res: Response) {
   try {
     if (!req.user) {
@@ -26,6 +30,8 @@ export async function getMe(req: Request, res: Response) {
     }
 
     // Verify cache vs ledger for audit verification
+    // credit and debit ka sum should be equal 
+    
     const credits = await prisma.ledgerEntry.aggregate({
       where: { userId: user.id, type: 'CREDIT' },
       _sum: { amount: true },
